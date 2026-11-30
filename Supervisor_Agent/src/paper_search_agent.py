@@ -1,6 +1,7 @@
 from langchain.agents import create_agent
 from langchain.agents.middleware import wrap_model_call
 from langchain_core.language_models import BaseChatModel
+from langchain_core.tools import BaseTool
 
 from .paper_tools import PaperTools
 
@@ -8,10 +9,21 @@ from .paper_tools import PaperTools
 class PaperSearchAgent:
     """Find arXiv papers through the paper search tool."""
 
-    def __init__(self, model: BaseChatModel, paper_tools: PaperTools) -> None:
+    def __init__(
+        self, model: BaseChatModel, paper_tools: PaperTools, *, handoff: BaseTool | None = None
+    ) -> None:
+        tools = [paper_tools.search_papers]
+        handoff_prompt = ""
+        if handoff is not None:
+            tools.append(handoff)
+            handoff_prompt = (
+                f" After search_papers returns papers, call {handoff.name} "
+                "as your only next tool call when the user requests summaries. "
+                "The summary agent can read the PDF paths in the search results."
+            )
         self.graph = create_agent(
             model=model,
-            tools=[paper_tools.search_papers],
+            tools=tools,
             name="paper_search_agent",
             middleware=[self._focus_search_context],
             system_prompt=(
@@ -20,7 +32,9 @@ class PaperSearchAgent:
                 "a search_papers tool call. Use an English arXiv query and "
                 "respect the requested result count. "
                 "Report only papers returned by the tool, with their titles "
-                "and source URLs. Say if the search returns no papers."
+                "source URLs and local PDF paths. Report PDF download failures "
+                "and say if the search returns no papers."
+                + handoff_prompt
             ),
         )
 

@@ -9,7 +9,7 @@ from .paper_summary_agent import PaperSummaryAgent
 
 
 class PaperResearchSupervisor:
-    """Coordinate paper search and abstract-based summarization."""
+    """Coordinate paper search, PDF downloads, and per-paper summaries."""
 
     def __init__(
         self,
@@ -24,13 +24,13 @@ class PaperResearchSupervisor:
             prompt=(
                 "You coordinate two research paper specialists. "
                 "For requests to find papers, first call transfer_to_paper_search_agent. "
-                "If the user also wants summaries and search_papers returned papers, "
-                "next call transfer_to_paper_summary_agent so it can use the abstracts "
-                "in the shared history. If the user supplied an abstract and asks only "
+                "If search_papers returned papers, next call "
+                "transfer_to_paper_summary_agent so it can read the downloaded PDFs. "
+                "If the user supplied an abstract and asks only "
                 "for a summary, call transfer_to_paper_summary_agent directly. "
                 "Delegate to one worker at a time and stop after the requested work is done. "
-                "Report when no papers were found. Preserve source links and label "
-                "summaries as abstract-based. Use the user's language."
+                "Report when no papers were found. Preserve source links and downloaded "
+                "file paths. Use the user's language."
             ),
             post_model_hook=self._finalize_response,
             output_mode="full_history",
@@ -81,15 +81,9 @@ class PaperResearchSupervisor:
                 None,
             )
             if summary is None:
-                evidence = json.dumps(list(papers.values()), ensure_ascii=False)
-                request = next(message.content for message in messages if message.type == "human")
-                summary_result = self._summary_agent.invoke(
-                    f"Summarize these abstracts for this request: {request}\n\n{evidence}"
-                )
-                summary = summary_result["messages"][-1].content
-            answer = f"Abstract-based summary\n\n{summary}\n\nSources\n" + "\n".join(
-                f"- [{paper['title']}]({paper['url']})" for paper in papers.values()
-            )
+                request = next(message.text for message in reversed(messages) if message.type == "human")
+                summary = self._summary_agent.summarize_papers(list(papers.values()), request)
+            answer = summary
         elif last_success is not None:
             answer = "No papers were found."
         elif search_attempted or "no papers were found" in str(answer).lower():
