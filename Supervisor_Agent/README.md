@@ -50,7 +50,19 @@ ollama pull llama3.2:latest
 
 Open notebook 04 with the project's `.venv` kernel to run search, download, and summarization together. To summarize local files directly, run notebook 03 after downloading PDFs with notebook 01 or 02, or point its `pdf_dir` at your own folder.
 
-## 6. Proof-of-Concept Evaluation
+## 6. Swarm Architecture
+
+[PaperResearchSwarm](../Swarm_Agents/paper_research_swarm.py) uses the same search and summary agents. The search agent finds papers on arXiv, downloads their PDFs, and hands control directly to the summary agent when the user requests summaries. The summary agent saves one Markdown summary alongside each PDF with the same base name.
+
+From the repository root, install the additional dependency in the project's virtual environment:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install langgraph-swarm
+```
+
+Open the [Swarm notebook](../Swarm_Agents/01_paper_research_swarm.ipynb) with the project's `.venv` kernel and run the cells in order with Ollama running. The notebook checks that `search_papers` is followed by `transfer_to_paper_summary_agent`. A follow-up with the same `thread_id` resumes with the summary agent and reuses the earlier search results. The conversation is stored in memory for the lifetime of the swarm instance. Demo files are saved in `papers/swarm_demo/`.
+
+## 7. Proof-of-Concept Evaluation
 
 A controlled run verified both supervisor handoffs, separate summaries for two PDFs, and reporting of a failed download. Llama 3.2 can still skip a handoff in live runs. Notebook 01 downloads directly, and notebook 03 summarizes local PDFs independently.
 
