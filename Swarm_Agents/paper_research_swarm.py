@@ -10,15 +10,20 @@ from Supervisor_Agent.src.paper_tools import PaperTools
 
 
 class PaperResearchSwarm:
-    """Run a research request with a direct search-to-summary handoff."""
+    """Run research conversations with direct handoffs between specialists."""
 
     def __init__(self, model: BaseChatModel, paper_tools: PaperTools) -> None:
-        summary_agent = PaperSummaryAgent(model)
         transfer_to_summary = create_handoff_tool(
-            agent_name=summary_agent.graph.name,
-            description="Transfer to the summary agent after finding papers when summaries are requested.",
+            agent_name=PaperSummaryAgent.name,
+            description="Transfer to the summary agent after finding and downloading requested papers.",
+        )
+        transfer_to_search = create_handoff_tool(
+            agent_name=PaperSearchAgent.name,
+            description="Transfer to the search agent when the user asks for new papers.",
         )
         search_agent = PaperSearchAgent(model, paper_tools, handoff=transfer_to_summary)
+        summary_agent = PaperSummaryAgent(model, handoff=transfer_to_search)
+
         self.graph = create_swarm(
             [search_agent.graph, summary_agent.graph],
             default_active_agent=search_agent.graph.name,
